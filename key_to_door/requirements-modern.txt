@@ -1,0 +1,7 @@
+gymnasium>=1.0
+pyrallis
+wandb
+tqdm
+matplotlib
+numpy>=2.0
+torch>=2.0

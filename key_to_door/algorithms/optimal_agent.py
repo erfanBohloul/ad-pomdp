@@ -3,7 +3,7 @@ import numpy as np
 
 class OptimalAgent:
     def act(self, state, env):
-        goal = env.goal_pos
+        goal = env.unwrapped.goal_pos
         if np.all(goal == state):
             return 0
 
@@ -22,10 +22,11 @@ class OptimalAgent:
 
 class OptimalAgentK2D:
     def act(self, state, env):
-        if env.has_key:
-            goal = env.door_pos
+        unwrapped = env.unwrapped
+        if unwrapped.has_key:
+            goal = unwrapped.door_pos
         else:
-            goal = env.key_pos
+            goal = unwrapped.key_pos
 
         if np.all(goal == state):
             return 0

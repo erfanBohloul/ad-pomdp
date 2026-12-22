@@ -17,6 +17,7 @@ from torch.nn import functional as F  # noqa
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
+import envs  # noqa: F401
 from calc_target_return import calculate_eps_reward
 from generate_trajectories import generate_data
 from utils.data import SequenceDataset
@@ -264,7 +265,8 @@ class ADTransformer(nn.Module):
 @torch.no_grad()
 def evaluate_in_context(env_name, model, goals, eval_episodes, seed=None):
     vec_env = SyncVectorEnv(
-        [lambda goal=goal: gym.make(env_name, goal_pos=goal) for goal in goals]
+        [lambda goal=goal: gym.make(env_name, goal_pos=goal) for goal in goals],
+        autoreset_mode=gym.vector.AutoresetMode.SAME_STEP,
     )
     tmp_env = gym.make(env_name, goal_pos=goals[0])
 
@@ -318,8 +320,8 @@ def evaluate_in_context(env_name, model, goals, eval_episodes, seed=None):
         for i, d in enumerate(done):
             if d and num_episodes[i] <= eval_episodes:
                 eval_info[
-                    tmp_env.pos_to_state(goals[i][0]),
-                    tmp_env.pos_to_state(goals[i][1]),
+                    tmp_env.unwrapped.pos_to_state(goals[i][0]),
+                    tmp_env.unwrapped.pos_to_state(goals[i][1]),
                 ].append(returns[i])
                 # reset return for this goal
                 returns[i] = 0.0
@@ -330,6 +332,9 @@ def evaluate_in_context(env_name, model, goals, eval_episodes, seed=None):
         if np.all(num_episodes > eval_episodes):
             break
 
+    pbar.close()
+    vec_env.close()
+    tmp_env.close()
     debug_info = {"states": states, "actions": actions, "goal": goals}
 
     return eval_info, debug_info
@@ -351,8 +356,8 @@ def split_info_debug(eval_info, debug_info, train_goals, test_goals, env):
 
     for i, (k, v) in enumerate(eval_info.items()):
         curr_goal = [
-            env.state_to_pos(k[0]).tolist(),
-            env.state_to_pos(k[1]).tolist(),
+            env.unwrapped.state_to_pos(k[0]).tolist(),
+            env.unwrapped.state_to_pos(k[1]).tolist(),
         ]
         if curr_goal in train_goals:
             eval_info_train[k] = v
@@ -422,7 +427,7 @@ def train(config: TrainConfig):
         dataset=dataset,
         batch_size=config.batch_size,
         shuffle=True,
-        pin_memory=True,
+        pin_memory=(DEVICE == "cuda"),
         num_workers=config.num_workers,
     )
 
@@ -457,7 +462,7 @@ def train(config: TrainConfig):
     #     optimizer=optim,
     #     warmup_steps=int(len(dataloader) * config.warmup_ratio),
     # )
-    scaler = torch.cuda.amp.GradScaler()
+    scaler = torch.amp.GradScaler(DEVICE, enabled=(DEVICE == "cuda"))
 
     # save config to the checkpoint
     if config.checkpoints_path is not None:
@@ -484,7 +489,7 @@ def train(config: TrainConfig):
             # https://github.com/pytorch/pytorch/issues/103749#issuecomment-1597069280
             # padding_mask = (1.0 - mask) * torch.finfo(torch.float16).min
 
-            with torch.cuda.amp.autocast():
+            with torch.amp.autocast(DEVICE, enabled=(DEVICE == "cuda")):
                 predicted_actions = model(
                     states=states.squeeze(-1),
                     actions=actions.squeeze(-1),
@@ -524,7 +529,7 @@ def train(config: TrainConfig):
             wandb.log(
                 {
                     "loss": loss.item(),
-                    "accuracy": accuracy,
+                    "accuracy": accuracy.item(),
                     "epoch": epoch,
                     "lr": scheduler.get_last_lr()[0],
                 },
@@ -626,6 +631,8 @@ def train(config: TrainConfig):
                 break
         epoch += 1
 
+    pbar.close()
+    tmp_env.close()
     if config.checkpoints_path is not None:
         torch.save(
             model.state_dict(), os.path.join(config.checkpoints_path, f"model_last.pt")

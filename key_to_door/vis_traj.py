@@ -2,6 +2,7 @@ import uuid
 
 import gymnasium as gym
 
+import envs  # noqa: F401
 from generate_trajectories import generate_data
 from utils.data import SequenceDataset
 from utils.visualization import animate_traj
@@ -29,4 +30,5 @@ if __name__ == '__main__':
     env = gym.make('DarkKey2Door-v0')
 
     animate_traj(env, states, actions, name=f'max_perf_{max_eps}', key_pos=goal[0], goal=goal[1])
+    env.close()
 

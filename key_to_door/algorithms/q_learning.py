@@ -59,8 +59,9 @@ def save_metadata(savedir, goal_pos, save_filenames):
 
 
 def q_learning(env, lr=0.01, discount=0.9, num_steps=int(1e7), save_every=1000, savedir='tmp', only_optimal=False, seed=None):
+    unwrapped = env.unwrapped
     # Q = np.random.randn(env.size * env.size, env.action_space.n)
-    Q = np.zeros(shape=(env.size * env.size, env.action_space.n))
+    Q = np.zeros(shape=(unwrapped.size * unwrapped.size, env.action_space.n))
 
     state, _ = env.reset(seed=seed)
     trajectories = defaultdict(list)
@@ -112,7 +113,7 @@ def q_learning(env, lr=0.01, discount=0.9, num_steps=int(1e7), save_every=1000, 
                 eval_save_filenames.append(os.path.basename(eval_filename))
                 eval_trajectories = defaultdict(list)
 
-    save_metadata(savedir, env.goal_pos, save_filenames)
-    save_metadata('eval_' + savedir, env.goal_pos, eval_save_filenames)
+    save_metadata(savedir, unwrapped.goal_pos, save_filenames)
+    save_metadata('eval_' + savedir, unwrapped.goal_pos, eval_save_filenames)
 
     return Q

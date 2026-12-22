@@ -42,19 +42,25 @@ def load_learning_histories(runs_path: str) -> List[Dict[str, Any]]:
                 "mask": [],
                 "goal": tuple(metadata["goal"]) if "goal" in metadata else None,
             }
-            for filename in metadata["ordered_trajectories"]:
-                with np.load(os.path.join(subdir, filename), allow_pickle=True) as chunk:
-                    learning_history["states"].append(np.hstack(chunk["states"]))
-                    learning_history["actions"].append(np.hstack(chunk["actions"]))
-                    learning_history["rewards"].append(np.hstack(chunk["rewards"]))
+            for traj_filename in metadata["ordered_trajectories"]:
+                with np.load(os.path.join(subdir, traj_filename)) as chunk:
+                    learning_history["states"].append(
+                        np.asarray(chunk["states"], dtype=np.int64).reshape(-1)
+                    )
+                    learning_history["actions"].append(
+                        np.asarray(chunk["actions"], dtype=np.int64).reshape(-1)
+                    )
+                    learning_history["rewards"].append(
+                        np.asarray(chunk["rewards"], dtype=np.float32).reshape(-1)
+                    )
                     # learning_history["mask"].append(chunk["mask"])
                     # learning_history["dones"].append(chunk["dones"])
 
-            learning_history["states"] = np.hstack(learning_history["states"])
-            learning_history["actions"] = np.hstack(learning_history["actions"])
-            learning_history["rewards"] = np.hstack(learning_history["rewards"]).astype(
-                np.float32
-            )
+            learning_history["states"] = np.concatenate(learning_history["states"])
+            learning_history["actions"] = np.concatenate(learning_history["actions"])
+            learning_history["rewards"] = np.concatenate(
+                learning_history["rewards"]
+            ).astype(np.float32)
             # learning_history["dones"] = np.vstack(learning_history["dones"])
             # learning_history["mask"] = np.vstack(learning_history["mask"]).astype(
             #     np.float32

@@ -9,6 +9,7 @@ import gymnasium as gym
 import numpy as np
 from tqdm import tqdm
 
+import envs as _envs  # noqa: F401
 from algorithms.optimal_agent import OptimalAgentK2D
 from utils.misc import train_test_goals_k2d
 
@@ -42,9 +43,10 @@ def generate_trajectory(
 ):
     episodes = defaultdict(list)
     episode_rewards = []
+    unwrapped = env.unwrapped
 
     eps = 1.0
-    eps_diff = (1 - max_eps) / (env.max_steps * n_episodes * 0.9)
+    eps_diff = (1 - max_eps) / (unwrapped.max_steps * n_episodes * 0.9)
 
     for i in range(n_episodes):
         trajectories = defaultdict(list)
@@ -52,11 +54,11 @@ def generate_trajectory(
         (state, _), done = env.reset(), False
         episode_reward = 0.0
         while not done:
-            test = env.np_random.random()
+            test = unwrapped.np_random.random()
             if test < eps:
                 action = env.action_space.sample()
             else:
-                action = actor.act(env.state_to_pos(state), env)
+                action = actor.act(unwrapped.state_to_pos(state), env)
 
             new_state, reward, term, trunc, _ = env.step(action)
             episode_reward += reward
@@ -72,7 +74,7 @@ def generate_trajectory(
             state = new_state
 
             if done:
-                steps_diff = env.max_steps - len(trajectories['states'])
+                steps_diff = unwrapped.max_steps - len(trajectories['states'])
             else:
                 steps_diff = 1
 
@@ -128,8 +130,12 @@ def generate_data(
     savedir = os.path.join(savedir, str(uuid.uuid4())[:5])
     os.makedirs(savedir, exist_ok=True)
 
+    tmp_env = gym.make(env_name)
+    grid_size = tmp_env.unwrapped.size
+    tmp_env.close()
+
     train_goals, test_goals = train_test_goals_k2d(
-        grid_size=gym.make(env_name).unwrapped.size,
+        grid_size=grid_size,
         num_train_goals=num_train_goals,
         seed=seed,
         num_test_goals=num_test_goals,
@@ -151,6 +157,9 @@ def generate_data(
     # with mp.Pool(processes=1) as pool:
         rets = pool.map(generate_partial, envs)
 
+    for env in envs:
+        env.close()
+
     filenames = [r[0] for r in rets]
     last_ten_rets = [r[1] for r in rets]
 
@@ -163,11 +172,32 @@ def generate_data(
 
 def dump_trajectories(savedir, std, trajectories):
     filename = os.path.join(savedir, f"trajectories_{std}.npz")
+    states = (
+        np.concatenate(
+            [np.asarray(ep, dtype=np.int64) for ep in trajectories["states"]]
+        )
+        if trajectories["states"]
+        else np.empty(0, dtype=np.int64)
+    )
+    actions = (
+        np.concatenate(
+            [np.asarray(ep, dtype=np.int64) for ep in trajectories["actions"]]
+        )
+        if trajectories["actions"]
+        else np.empty(0, dtype=np.int64)
+    )
+    rewards = (
+        np.concatenate(
+            [np.asarray(ep, dtype=np.float32) for ep in trajectories["rewards"]]
+        )
+        if trajectories["rewards"]
+        else np.empty(0, dtype=np.float32)
+    )
     np.savez(
         filename,
-        states=trajectories["states"],
-        actions=trajectories["actions"],
-        rewards=trajectories["rewards"],
+        states=states,
+        actions=actions,
+        rewards=rewards,
         # dones=np.int32(
         #     np.array(trajectories["terminateds"]) | np.array(trajectories["truncateds"])
         # ),

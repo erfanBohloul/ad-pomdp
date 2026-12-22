@@ -1,13 +1,12 @@
-import matplotlib.pyplot as plt
-import numpy as np
-from functools import partial
-from matplotlib import animation
-
 import logging
+from functools import partial
+
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")  # Set the backend before importing pyplot
 import matplotlib.pyplot as plt
+from matplotlib import animation
 
 logging.getLogger("matplotlib").setLevel(logging.ERROR)
 
@@ -69,6 +68,7 @@ def vis_Q_table(Q, grid_size, goal_pos):
 
     plt.title(f"Goal: {goal_pos[1], goal_pos[0]}")
     plt.savefig("q_value_table.jpg")
+    plt.close(fig)
 
 
 def draw_sample_eff_graph(
@@ -110,6 +110,7 @@ def draw_sample_eff_graph(
         plt.legend()
 
     fig.savefig(f"rets_vs_eps_{name}.png")
+    plt.close(fig)
 
     return f"rets_vs_eps_{name}.png"
 
@@ -140,9 +141,10 @@ def draw_grid(grid_size):
 
 
 def animate_traj(env, states, actions, goal, key_pos=None, name=""):
-    size = env.size
+    unwrapped = env.unwrapped
+    size = unwrapped.size
     fig, ax, colormesh = draw_grid(size)
-    states = env.state_to_pos(states)
+    states = unwrapped.state_to_pos(states)
 
     actions_dict = {0: "O", 1: "↓", 2: "→", 3: "↑", 4: "←"}
 
@@ -150,17 +152,17 @@ def animate_traj(env, states, actions, goal, key_pos=None, name=""):
         mesh = np.zeros((size, size))
         mesh[int(states[0][i]), int(states[1][i])] = 1
         # mesh[np.random.randint(0, size), np.random.randint(0, size)] = 1
-        mesh[goal[0], goal[1]] = 3
+        mesh[int(goal[0]), int(goal[1])] = 3
 
         if key_pos is not None:
-            mesh[key_pos[0], key_pos[1]] = 2
+            mesh[int(key_pos[0]), int(key_pos[1])] = 2
             ax.text(
                 key_pos[1] + 0.6, key_pos[0] + 0.6, '¶', color="red", fontsize=15
             )
 
         colormesh = ax.pcolormesh(mesh)
 
-        act = actions_dict[actions[i]]
+        act = actions_dict[int(actions[i])]
         ax.text(
             states[1][i] + 0.4, states[0][i] + 0.4, act, color="orange", fontsize=20
         )
@@ -171,3 +173,4 @@ def animate_traj(env, states, actions, goal, key_pos=None, name=""):
 
     anim = animation.FuncAnimation(fig, animate, frames=states.shape[1], blit=False)
     anim.save(f"basic_animation_{name}.gif", fps=2)
+    plt.close(fig)

@@ -10,7 +10,7 @@ warnings.filterwarnings("ignore")
 
 
 class DarkRoom(gym.Env):
-    metadata = {"render_mode": ["rgb_array"], "render_fps": 1}
+    metadata = {"render_modes": ["rgb_array"], "render_fps": 1}
 
     def __init__(self, size=9, goal_pos=None, render_mode=None, terminate_on_goal=False):
         self.size = size
@@ -51,7 +51,7 @@ class DarkRoom(gym.Env):
         return self.pos_to_state(self.agent_pos), {}
 
     def step(self, action):
-        self.agent_pos = np.clip(self.agent_pos + self.action_to_direction[action], 0, self.size - 1)
+        self.agent_pos = np.clip(self.agent_pos + self.action_to_direction[int(action)], 0, self.size - 1)
 
         reward = 1.0 if np.array_equal(self.agent_pos, self.goal_pos) else 0.0
         terminated = True if reward and self.terminate_on_goal else False
@@ -62,6 +62,6 @@ class DarkRoom(gym.Env):
         if self.render_mode == "rgb_array":
             # Create a grid representing the dark room
             grid = np.full((self.size, self.size, 3), fill_value=(255, 255, 255), dtype=np.uint8)
-            grid[self.goal_pos[0], self.goal_pos[1]] = (255, 0, 0)
+            grid[int(self.goal_pos[0]), int(self.goal_pos[1])] = (255, 0, 0)
             grid[int(self.agent_pos[0]), int(self.agent_pos[1])] = (0, 255, 0)
             return grid

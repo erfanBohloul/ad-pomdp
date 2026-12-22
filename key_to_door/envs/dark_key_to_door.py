@@ -10,7 +10,7 @@ warnings.filterwarnings("ignore")
 
 
 class DarkKeyToDoor(gym.Env):
-    metadata = {"render_mode": ["rgb_array"], "render_fps": 1}
+    metadata = {"render_modes": ["rgb_array"], "render_fps": 1}
 
     def __init__(
         self,
@@ -72,7 +72,7 @@ class DarkKeyToDoor(gym.Env):
 
     def step(self, action):
         self.agent_pos = np.clip(
-            self.agent_pos + self.action_to_direction[action], 0, self.size - 1
+            self.agent_pos + self.action_to_direction[int(action)], 0, self.size - 1
         )
 
         key_reward = (
@@ -106,7 +106,7 @@ class DarkKeyToDoor(gym.Env):
             grid = np.full(
                 (self.size, self.size, 3), fill_value=(255, 255, 255), dtype=np.uint8
             )
-            grid[self.key_pos[0], self.key_pos[1]] = (255, 255, 0)
-            grid[self.door_pos[0], self.door_pos[1]] = (128, 64, 48)
+            grid[int(self.key_pos[0]), int(self.key_pos[1])] = (255, 255, 0)
+            grid[int(self.door_pos[0]), int(self.door_pos[1])] = (128, 64, 48)
             grid[int(self.agent_pos[0]), int(self.agent_pos[1])] = (0, 255, 0)
             return grid

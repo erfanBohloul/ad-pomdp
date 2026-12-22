@@ -1,10 +1,12 @@
 import os
+from functools import partial
 from multiprocessing import Pool
 
 import gymnasium as gym
 import numpy as np
 from tqdm import tqdm
 
+import envs  # noqa: F401
 from algorithms.optimal_agent import OptimalAgentK2D
 
 
@@ -38,7 +40,7 @@ def generate_trajectory(train_goals, eps, actor, env_name, n_episodes=25_000):
                 action = env.action_space.sample()
                 rand += 1
             else:
-                action = actor.act(env.state_to_pos(state), env)
+                action = actor.act(env.unwrapped.state_to_pos(state), env)
                 opt += 1
 
             new_state, reward, term, trunc, _ = env.step(action)
@@ -53,6 +55,7 @@ def generate_trajectory(train_goals, eps, actor, env_name, n_episodes=25_000):
         episode_rewards.append(episode_reward)
 
     # print(f" EPS: {eps:.3f}, Returns: {np.mean(episode_rewards)}")
+    env.close()
 
     return episode_rewards
 
